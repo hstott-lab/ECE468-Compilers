@@ -25,13 +25,13 @@ public:
 
   enum {
     RuleProgram = 0, RuleDecls = 1, RuleVar_decls = 2, RuleIdent = 3, RuleVar_decl = 4, 
-    RuleStr_decl = 5, RuleBase_type = 6, RuleFunctions = 7, RuleFunction = 8, 
-    RuleFunc_type = 9, RuleParams = 10, RuleParam = 11, RuleParam_type = 12, 
-    RuleStatements = 13, RuleStatement = 14, RuleBase_stmt = 15, RuleRead_stmt = 16, 
-    RulePrint_stmt = 17, RuleReturn_stmt = 18, RuleAssign_stmt = 19, RuleFunc_call = 20, 
-    RuleArgs = 21, RuleIf_stmt = 22, RuleWhile_stmt = 23, RulePrimary = 24, 
-    RuleUnaryminus_expr = 25, RuleExpr = 26, RuleTerm = 27, RuleCond = 28, 
-    RuleCmpop = 29, RuleMulop = 30, RuleAddop = 31
+    RuleStr_decl = 5, RuleFunc_decl = 6, RuleBase_type = 7, RuleFunctions = 8, 
+    RuleFunction = 9, RuleFunc_type = 10, RuleParams = 11, RuleParam = 12, 
+    RuleParam_type = 13, RuleStatements = 14, RuleStatement = 15, RuleBase_stmt = 16, 
+    RuleRead_stmt = 17, RulePrint_stmt = 18, RuleReturn_stmt = 19, RuleAssign_stmt = 20, 
+    RuleFunc_call = 21, RuleArgs = 22, RuleIf_stmt = 23, RuleWhile_stmt = 24, 
+    RulePrimary = 25, RuleUnaryminus_expr = 26, RuleExpr = 27, RuleTerm = 28, 
+    RuleCond = 29, RuleCmpop = 30, RuleMulop = 31, RuleAddop = 32
   };
 
   explicit uCParser(antlr4::TokenStream *input);
@@ -57,6 +57,7 @@ public:
   class IdentContext;
   class Var_declContext;
   class Str_declContext;
+  class Func_declContext;
   class Base_typeContext;
   class FunctionsContext;
   class FunctionContext;
@@ -106,6 +107,7 @@ public:
     Var_declContext *var_decl();
     DeclsContext *decls();
     Str_declContext *str_decl();
+    Func_declContext *func_decl();
 
 
     virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
@@ -168,6 +170,21 @@ public:
   };
 
   Str_declContext* str_decl();
+
+  class  Func_declContext : public antlr4::ParserRuleContext {
+  public:
+    Func_declContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    Func_typeContext *func_type();
+    IdentContext *ident();
+    ParamsContext *params();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  Func_declContext* func_decl();
 
   class  Base_typeContext : public antlr4::ParserRuleContext {
   public:

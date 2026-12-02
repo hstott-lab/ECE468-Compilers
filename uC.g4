@@ -9,6 +9,7 @@ program : decls functions EOF;
 /* Declarations */
 decls : var_decl decls
       | str_decl decls
+      | func_decl decls
 	 | /* empty */ ;
 
 var_decls : var_decl var_decls 
@@ -20,6 +21,8 @@ ident : IDENTIFIER ;
 var_decl : base_type ident ';' ;
 
 str_decl : 'string' ident '=' STR_LITERAL ';' ;
+
+func_decl : func_type ident '(' params? ')' ';' ;
 
 base_type : 'int' | 'float';
 

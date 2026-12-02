@@ -34,6 +34,8 @@ public:
 
     virtual std::any visitStr_decl(uCParser::Str_declContext *context) = 0;
 
+    virtual std::any visitFunc_decl(uCParser::Func_declContext *context) = 0;
+
     virtual std::any visitBase_type(uCParser::Base_typeContext *context) = 0;
 
     virtual std::any visitFunctions(uCParser::FunctionsContext *context) = 0;

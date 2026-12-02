@@ -107,11 +107,16 @@ int main(int argc, char **argv) {
   builder.visit(tree);                 
 
   // Loop 1: register every function signature first
-  for (FuncDef *f : builder.functions) {
+ for (FuncDecl *d : builder.declarations) {
+    std::vector<std::string> types;
+    for (VarDecl *p : d->param) types.push_back(p->type);
+    table.addFunction(d->name, d->returnType, types);
+}
+for (FuncDef *f : builder.functions) {
     std::vector<std::string> types;
     for (VarDecl *p : f->param) types.push_back(p->type);
     table.addFunction(f->name, f->returnType, types);
-  }
+}
 
   IRGen gen(table);
   gen.emitIntro();                     

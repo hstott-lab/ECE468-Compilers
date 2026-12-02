@@ -42,6 +42,10 @@ public:
     return visitChildren(ctx);
   }
 
+  virtual std::any visitFunc_decl(uCParser::Func_declContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
   virtual std::any visitBase_type(uCParser::Base_typeContext *ctx) override {
     return visitChildren(ctx);
   }
