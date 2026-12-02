@@ -315,7 +315,7 @@ void IRGen::genCond(Conditional *c, int falseLabel) {
         Op cmp;
         bool swap = false;
         Op branchOp = Op::BEQ;      // jump to false label when result == 0
-        std::cout<<"c->op: " << c->op << std::endl;
+        //<<"c->op: " << c->op << std::endl;
         if (c->op == "<")        { 
             cmp = Op::FLT; }
         else if (c->op == "<=")  { 
