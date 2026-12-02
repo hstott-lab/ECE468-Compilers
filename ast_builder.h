@@ -20,6 +20,7 @@ class ASTBuilder : public uCBaseVisitor {
 
 public:
     std::vector<AST*> statements;
+    std::vector<FuncDef*> functions;
 
     std::any visitAssign_stmt(uCParser::Assign_stmtContext *ctx) override { // this handles assing_stm : ident '=' expr ';'
         auto *v = new Var; // this represents what the variable is being assigned to so if a=5 this would be the variable 'cur'
@@ -93,6 +94,7 @@ public:
             return(AST*)v;
         }
         if(ctx->expr()) return(visit(ctx->expr()));
+        if (ctx->func_call()) return visit(ctx->func_call());
         return visit(ctx->unaryminus_expr());
     }
 
@@ -107,39 +109,94 @@ public:
     }
 
     std::any visitCond(uCParser::CondContext *ctx) override {
-        auto *c = new cond;
-        c->op  = ctx->cmpop()->getText();                     
-        c->lhs = std::any_cast<AST*>(visit(ctx->expr(0)));    
+        auto *c = new Conditional;
+        c->op  = ctx->cmpop()->getText();
+        c->lhs = std::any_cast<AST*>(visit(ctx->expr(0)));
         c->rhs = std::any_cast<AST*>(visit(ctx->expr(1)));
-        return (AST*)c;                                       
+        return (AST*)c;
     }
     std::vector<AST*> collectBody(uCParser::StatementsContext *body) {
-        std::vector<AST*> saved; // creates an empty vector to hold all information from everything one nested level above said if and whiule statement
-        saved.swap(statements); // puts everythign in nested level above into the saved statements
-        visit(body); // walks through all of the statements
-        std::vector<AST*> results; // makes empty results vector
-        results.swap(statements); 
+        std::vector<AST*> saved;
+        saved.swap(statements);
+        visit(body);
+        std::vector<AST*> result;
+        result.swap(statements);
         statements.swap(saved);
-        return results; 
+        return result;
     }
 
-    std::any visitif_stmt(uCParser::If_stmtContext *ctx) override {
-        auto * if_stmt = new ifStmt;
-        if_stmt->Cond = (Conditional*) std::any_cast<AST*>(visit(ctx->cond()));
-        if_stmt->thenstmt = collectBody(ctx->statements(0));
-        if(ctx->statements().size() > 1) {// this means there is an else statement
-            if_stmt->elsestmt = collectBody(ctx->statements(1));
-            statements.push_back(if_stmt);
+    std::any visitWhile_stmt(uCParser::While_stmtContext *ctx) override {
+        auto *node = new WhileStmt;
+        node->cond = static_cast<Conditional*>(std::any_cast<AST*>(visit(ctx->cond())));
+        node->body = collectBody(ctx->statements());
+        statements.push_back(node);
+        return nullptr;
+    }
+
+     std::any visitIf_stmt(uCParser::If_stmtContext *ctx) override {
+        auto *node = new IfStmt;
+        node->cond = static_cast<Conditional*>(std::any_cast<AST*>(visit(ctx->cond())));
+        node->thenBody = collectBody(ctx->statements(0));
+        if (ctx->statements().size() > 1)
+            node->elseBody = collectBody(ctx->statements(1));
+        statements.push_back(node);
+        return nullptr;
+    }
+
+    std::any visitBase_stmt(uCParser::Base_stmtContext *ctx) override {
+    if (ctx->func_call()) {
+        statements.push_back(std::any_cast<AST*>(visit(ctx->func_call())));
+        return nullptr;
+    }
+    return visitChildren(ctx);
+}
+
+    std::any visitFunc_call(uCParser::Func_callContext *ctx) override {
+        auto * node = new FuncCall;
+        node->funcName = ctx->ident()->getText();
+        node->args = collectArgs(ctx->args());
+        return static_cast<AST*>(node);
+    }
+
+    std::vector<AST*> collectArgs(uCParser::ArgsContext * funcArgs) {
+        std::vector<AST*> out;
+        if (funcArgs) for (auto *e : funcArgs->expr()) out.push_back(std::any_cast<AST*>(visit(e)));
+            return out;
+    }
+    std::any visitFunction(uCParser::FunctionContext *ctx) override {
+        auto *node = new FuncDef;
+        node->name = ctx->ident()->getText();
+        node->returnType = ctx->func_type()->getText(); // for any_cast and visit this happens whenever the grammar
+        // has or statements meaning I can choose which 
+        node->param = collectParams(ctx->params());
+        node->locals = collectLocals(ctx->var_decls());
+        node->funcBody = collectBody(ctx->statements());
+        functions.push_back(node);
+        return nullptr;
+    }
+
+    std::vector<VarDecl*> collectParams(uCParser::ParamsContext *funcVar) {
+        std::vector<VarDecl*> out;
+        if (!funcVar) return out;                       // function has no parameters
+        for (auto *p : funcVar->param()) {
+            auto *v = new VarDecl;
+            v->name = p->ident()->getText();
+            v->type = p->param_type()->getText();  // "int", "float", or "string"
+            out.push_back(v);
         }
-        return nullptr;
+        return out;
     }
 
-    std::any visitif_stmt(uCParser::If_stmtContext *ctx) override {
-        auto * while_stmt = new Whilestmt;
-        while_stmt->Cond = (Conditional*) std::any_cast<AST*>(visit(ctx->cond()));
-        while_stmt->whilebody = collectBody(ctx->statements())
-        statements.push_back(while_stmt);
-        return nullptr;
+    std::vector<VarDecl*> collectLocals(uCParser::Var_declsContext *local) {
+        std::vector<VarDecl*> out;
+        for (auto *d = local; d && d->var_decl(); d = d->var_decls()) {
+        auto *v = new VarDecl;
+        v->name = d->var_decl()->ident()->getText();
+        v->type = d->var_decl()->base_type()->getText();
+        out.push_back(v);
     }
+    return out;
+}
+     
 };
 #endif // AST_BUILDER_H

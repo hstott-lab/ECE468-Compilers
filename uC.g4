@@ -4,7 +4,7 @@ grammar uC;
  
 }
 
-program : decls function EOF;
+program : decls functions EOF;
 
 /* Declarations */
 decls : var_decl decls
@@ -25,7 +25,21 @@ base_type : 'int' | 'float';
 
 /* Functions */
 
-function : 'int' 'main' '(' ')' '{' statements '}' ;
+functions : function functions
+          | /* empty */ ;
+
+function : func_type ident '(' params? ')' '{' var_decls statements '}' ;
+
+func_type : base_type
+          | 'string'
+          | 'void' ;
+
+params : param (',' param)* ;
+
+param : param_type ident ;
+
+param_type : base_type
+           | 'string' ;
 		 		 
 /* Statements */
 		 
@@ -37,9 +51,10 @@ statement : base_stmt ';'
 		  | while_stmt ;
 		  
 base_stmt : assign_stmt 
+          | func_call
           | read_stmt
 		| print_stmt
-		| return_stmt ;
+		| return_stmt;
 		 
 read_stmt : 'read' '(' ident ')' ;
 
@@ -49,6 +64,10 @@ return_stmt : 'return' expr ;
 
 assign_stmt : ident '=' expr ;
 
+func_call : ident '(' args? ')' ;
+
+args : expr (',' expr)* ;
+
 /* if_stmt rules go here */
 
 if_stmt : 'if' '(' cond ')' '{' statements '}' ('else' '{' statements '}')? ;
@@ -57,13 +76,15 @@ while_stmt : 'while' '(' cond ')' '{' statements '}' ;
 	 
 /* Expressions */
 
-primary : ident
+primary : func_call
+        | ident
         | '(' expr ')'
         | unaryminus_expr
         | INT_LITERAL
         | FLOAT_LITERAL;
 
 unaryminus_expr : '-' expr ;
+
 		 
 /* This is left recursive, but ANTLR will clean this up */ 
 expr : term

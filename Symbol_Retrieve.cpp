@@ -18,3 +18,8 @@ std::any SymbolRetrieve::visitStr_decl(uCParser::Str_declContext *ctx) {
     symbolTable.addString(name, text);
     return nullptr;
 }
+
+std::any SymbolRetrieve::visitProgram(uCParser::ProgramContext *ctx) {
+    visit(ctx->decls());   // only the global declarations
+    return nullptr;        // deliberately skip ctx->functions()
+}

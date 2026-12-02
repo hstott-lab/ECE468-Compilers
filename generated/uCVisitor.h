@@ -36,7 +36,17 @@ public:
 
     virtual std::any visitBase_type(uCParser::Base_typeContext *context) = 0;
 
+    virtual std::any visitFunctions(uCParser::FunctionsContext *context) = 0;
+
     virtual std::any visitFunction(uCParser::FunctionContext *context) = 0;
+
+    virtual std::any visitFunc_type(uCParser::Func_typeContext *context) = 0;
+
+    virtual std::any visitParams(uCParser::ParamsContext *context) = 0;
+
+    virtual std::any visitParam(uCParser::ParamContext *context) = 0;
+
+    virtual std::any visitParam_type(uCParser::Param_typeContext *context) = 0;
 
     virtual std::any visitStatements(uCParser::StatementsContext *context) = 0;
 
@@ -51,6 +61,10 @@ public:
     virtual std::any visitReturn_stmt(uCParser::Return_stmtContext *context) = 0;
 
     virtual std::any visitAssign_stmt(uCParser::Assign_stmtContext *context) = 0;
+
+    virtual std::any visitFunc_call(uCParser::Func_callContext *context) = 0;
+
+    virtual std::any visitArgs(uCParser::ArgsContext *context) = 0;
 
     virtual std::any visitIf_stmt(uCParser::If_stmtContext *context) = 0;
 

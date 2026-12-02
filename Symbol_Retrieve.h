@@ -10,6 +10,7 @@
 class SymbolRetrieve : public uCBaseVisitor {
 public:
     SymbolRetrieve(SymbolTable &symbolTable) : symbolTable(symbolTable) {}
+    std::any visitProgram(uCParser::ProgramContext *ctx) override;
     std::any visitVar_decl(uCParser::Var_declContext *ctx) override;
     std::any visitStr_decl(uCParser::Str_declContext *ctx) override;
 private:

@@ -19,17 +19,19 @@ public:
     T__7 = 8, T__8 = 9, T__9 = 10, T__10 = 11, T__11 = 12, T__12 = 13, T__13 = 14, 
     T__14 = 15, T__15 = 16, T__16 = 17, T__17 = 18, T__18 = 19, T__19 = 20, 
     T__20 = 21, T__21 = 22, T__22 = 23, T__23 = 24, T__24 = 25, T__25 = 26, 
-    IDENTIFIER = 27, INT_LITERAL = 28, FLOAT_LITERAL = 29, STR_LITERAL = 30, 
-    COMMENT = 31, WS = 32
+    T__26 = 27, IDENTIFIER = 28, INT_LITERAL = 29, FLOAT_LITERAL = 30, STR_LITERAL = 31, 
+    COMMENT = 32, WS = 33
   };
 
   enum {
     RuleProgram = 0, RuleDecls = 1, RuleVar_decls = 2, RuleIdent = 3, RuleVar_decl = 4, 
-    RuleStr_decl = 5, RuleBase_type = 6, RuleFunction = 7, RuleStatements = 8, 
-    RuleStatement = 9, RuleBase_stmt = 10, RuleRead_stmt = 11, RulePrint_stmt = 12, 
-    RuleReturn_stmt = 13, RuleAssign_stmt = 14, RuleIf_stmt = 15, RuleWhile_stmt = 16, 
-    RulePrimary = 17, RuleUnaryminus_expr = 18, RuleExpr = 19, RuleTerm = 20, 
-    RuleCond = 21, RuleCmpop = 22, RuleMulop = 23, RuleAddop = 24
+    RuleStr_decl = 5, RuleBase_type = 6, RuleFunctions = 7, RuleFunction = 8, 
+    RuleFunc_type = 9, RuleParams = 10, RuleParam = 11, RuleParam_type = 12, 
+    RuleStatements = 13, RuleStatement = 14, RuleBase_stmt = 15, RuleRead_stmt = 16, 
+    RulePrint_stmt = 17, RuleReturn_stmt = 18, RuleAssign_stmt = 19, RuleFunc_call = 20, 
+    RuleArgs = 21, RuleIf_stmt = 22, RuleWhile_stmt = 23, RulePrimary = 24, 
+    RuleUnaryminus_expr = 25, RuleExpr = 26, RuleTerm = 27, RuleCond = 28, 
+    RuleCmpop = 29, RuleMulop = 30, RuleAddop = 31
   };
 
   explicit uCParser(antlr4::TokenStream *input);
@@ -56,7 +58,12 @@ public:
   class Var_declContext;
   class Str_declContext;
   class Base_typeContext;
+  class FunctionsContext;
   class FunctionContext;
+  class Func_typeContext;
+  class ParamsContext;
+  class ParamContext;
+  class Param_typeContext;
   class StatementsContext;
   class StatementContext;
   class Base_stmtContext;
@@ -64,6 +71,8 @@ public:
   class Print_stmtContext;
   class Return_stmtContext;
   class Assign_stmtContext;
+  class Func_callContext;
+  class ArgsContext;
   class If_stmtContext;
   class While_stmtContext;
   class PrimaryContext;
@@ -80,7 +89,7 @@ public:
     ProgramContext(antlr4::ParserRuleContext *parent, size_t invokingState);
     virtual size_t getRuleIndex() const override;
     DeclsContext *decls();
-    FunctionContext *function();
+    FunctionsContext *functions();
     antlr4::tree::TerminalNode *EOF();
 
 
@@ -172,11 +181,29 @@ public:
 
   Base_typeContext* base_type();
 
+  class  FunctionsContext : public antlr4::ParserRuleContext {
+  public:
+    FunctionsContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    FunctionContext *function();
+    FunctionsContext *functions();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  FunctionsContext* functions();
+
   class  FunctionContext : public antlr4::ParserRuleContext {
   public:
     FunctionContext(antlr4::ParserRuleContext *parent, size_t invokingState);
     virtual size_t getRuleIndex() const override;
+    Func_typeContext *func_type();
+    IdentContext *ident();
+    Var_declsContext *var_decls();
     StatementsContext *statements();
+    ParamsContext *params();
 
 
     virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
@@ -184,6 +211,60 @@ public:
   };
 
   FunctionContext* function();
+
+  class  Func_typeContext : public antlr4::ParserRuleContext {
+  public:
+    Func_typeContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    Base_typeContext *base_type();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  Func_typeContext* func_type();
+
+  class  ParamsContext : public antlr4::ParserRuleContext {
+  public:
+    ParamsContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    std::vector<ParamContext *> param();
+    ParamContext* param(size_t i);
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  ParamsContext* params();
+
+  class  ParamContext : public antlr4::ParserRuleContext {
+  public:
+    ParamContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    Param_typeContext *param_type();
+    IdentContext *ident();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  ParamContext* param();
+
+  class  Param_typeContext : public antlr4::ParserRuleContext {
+  public:
+    Param_typeContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    Base_typeContext *base_type();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  Param_typeContext* param_type();
 
   class  StatementsContext : public antlr4::ParserRuleContext {
   public:
@@ -219,6 +300,7 @@ public:
     Base_stmtContext(antlr4::ParserRuleContext *parent, size_t invokingState);
     virtual size_t getRuleIndex() const override;
     Assign_stmtContext *assign_stmt();
+    Func_callContext *func_call();
     Read_stmtContext *read_stmt();
     Print_stmtContext *print_stmt();
     Return_stmtContext *return_stmt();
@@ -283,6 +365,34 @@ public:
 
   Assign_stmtContext* assign_stmt();
 
+  class  Func_callContext : public antlr4::ParserRuleContext {
+  public:
+    Func_callContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    IdentContext *ident();
+    ArgsContext *args();
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  Func_callContext* func_call();
+
+  class  ArgsContext : public antlr4::ParserRuleContext {
+  public:
+    ArgsContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    std::vector<ExprContext *> expr();
+    ExprContext* expr(size_t i);
+
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  ArgsContext* args();
+
   class  If_stmtContext : public antlr4::ParserRuleContext {
   public:
     If_stmtContext(antlr4::ParserRuleContext *parent, size_t invokingState);
@@ -316,6 +426,7 @@ public:
   public:
     PrimaryContext(antlr4::ParserRuleContext *parent, size_t invokingState);
     virtual size_t getRuleIndex() const override;
+    Func_callContext *func_call();
     IdentContext *ident();
     ExprContext *expr();
     Unaryminus_exprContext *unaryminus_expr();

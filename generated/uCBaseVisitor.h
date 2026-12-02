@@ -46,7 +46,27 @@ public:
     return visitChildren(ctx);
   }
 
+  virtual std::any visitFunctions(uCParser::FunctionsContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
   virtual std::any visitFunction(uCParser::FunctionContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
+  virtual std::any visitFunc_type(uCParser::Func_typeContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
+  virtual std::any visitParams(uCParser::ParamsContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
+  virtual std::any visitParam(uCParser::ParamContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
+  virtual std::any visitParam_type(uCParser::Param_typeContext *ctx) override {
     return visitChildren(ctx);
   }
 
@@ -75,6 +95,14 @@ public:
   }
 
   virtual std::any visitAssign_stmt(uCParser::Assign_stmtContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
+  virtual std::any visitFunc_call(uCParser::Func_callContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
+  virtual std::any visitArgs(uCParser::ArgsContext *ctx) override {
     return visitChildren(ctx);
   }
 

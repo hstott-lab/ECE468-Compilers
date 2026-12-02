@@ -6,13 +6,18 @@
 enum class Op {
   LoadImmInt,
   LoadImmFloat,
-  LoadAddr,
+  LoadAddr, Raw,
   Load,
-  Store,
+  Store, StoreFunc,
   Add, Sub, Mul, Div,
   PrintInt, PrintFloat, PrintStr,
   ReadInt, ReadFloat,
-  Halt
+  Halt,
+  BLT, BEQ, BGT, BLE, BGE, BNE,
+  FLT, FLE, FEQ,
+  Jump,
+  Label, FuncLabel,
+  Move
 };
 
 struct IRInstr {
@@ -23,6 +28,9 @@ struct IRInstr {
   long imm = 0;
   float fimm = 0;
   bool isFloat = false;
+  int label = -1;
+  bool useFP = false;
+  std::string text;
 };
 
 #endif // IR_H

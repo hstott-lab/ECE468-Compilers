@@ -7,6 +7,12 @@ int IRGen::newTemp(Type type) {
     return type == Type::Float ? nextFloatTemp++ : nextIntTemp++;
 }
 
+void IRGen::emitIntro() {
+    emitRaw("MV fp, sp");
+    emitRaw("JR func_main");
+    emitRaw("HALT");
+}
+
 void IRGen::genStmt(AST *node) {
       if (auto *as = dynamic_cast<Assign *>(node)) {
         // 1. compute the right-hand side
@@ -19,22 +25,31 @@ void IRGen::genStmt(AST *node) {
             return;
         }
 
-        // 3. load the target's address
-        int addr = newTemp(Type::Int);
-        IRInstr la;
-        la.op = Op::LoadAddr;
-        la.dest = addr;
-        la.imm = s->address;
-        emit(la);
+        if (isLocal(s)) {
+            // this is the locals and the params these have different scope then the globals hence the isLocal
+            IRInstr st;
+            st.op = Op::Store;
+            st.a = r.temp;                         
+            st.useFP = true;
+            st.imm = s->offset;
+            st.isFloat = (s->type == Type::Float);
+            emit(st);
+        } else {
+            // this is for the globals since they will be variables seen by all same applies to the 2 locals below since storing them differs from the globals.
+            int addr = newTemp(Type::Int);
+            IRInstr la;
+            la.op = Op::LoadAddr;
+            la.dest = addr;
+            la.imm = s->address;
+            emit(la);
 
-        // 4. store the value at that address
-        IRInstr st;
-        st.op = Op::Store;
-        st.a = r.temp;                          // value
-        st.b = addr;                            // address temp
-        st.isFloat = (s->type == Type::Float);
-        emit(st);
-        return;
+            IRInstr st;
+            st.op = Op::Store;
+            st.a = r.temp;                        
+            st.b = addr;                          
+            st.isFloat = (s->type == Type::Float);
+            emit(st);
+        }
     }
 
     // ---- print(expr) ----
@@ -58,8 +73,11 @@ void IRGen::genStmt(AST *node) {
         emit(pr);
         return;
     }
-
-    // ---- read(var) ----
+    
+    if (auto *fc = dynamic_cast<FuncCall *>(node)) {
+        genExpr(fc);
+        return;
+    }
     if (auto *rd = dynamic_cast<Read *>(node)) {
         const Symbol *s = table.getSymbol(rd->target->name);
         if (!s) {
@@ -68,7 +86,7 @@ void IRGen::genStmt(AST *node) {
         }
         bool isF = (s->type == Type::Float);
 
-        // read into a new temp
+        // this reads into a new temp
         int val = newTemp(s->type);
         IRInstr in;
         in.op = isF ? Op::ReadFloat : Op::ReadInt;
@@ -84,7 +102,17 @@ void IRGen::genStmt(AST *node) {
         la.imm = s->address;
         emit(la);
 
-        // store the value
+        if(isLocal(s)) {
+            // local/param: store through fp + offset
+            IRInstr st;
+            st.op = Op::Store;
+            st.a = val;                         // value
+            st.useFP = true;
+            st.imm = s->offset;
+            st.isFloat = isF;
+            emit(st);
+            return;
+        }
         IRInstr st;
         st.op = Op::Store;
         st.a = val;
@@ -93,12 +121,53 @@ void IRGen::genStmt(AST *node) {
         emit(st);
         return;
     }
+    if (auto *whle = dynamic_cast<WhileStmt *>(node)) {
+        int start = newLabel();
+        int end = newLabel();
+
+        emitLabel(start); 
+        genCond(whle->cond, end);
+        genBody(whle->body);
+        emitJump(start);
+        emitLabel(end);
+        return;
+
+    }
+
+    if (auto *ifstmt = dynamic_cast<IfStmt *>(node)) {
+        int ElseLabel = newLabel();
+        int endLabel = newLabel();
+        genCond(ifstmt->cond, ElseLabel);
+        genBody(ifstmt->thenBody);
+        emitJump(endLabel);
+        emitLabel(ElseLabel);
+        genBody(ifstmt->elseBody);
+        emitLabel(endLabel);
+        return;
+
+    }
 
     // ---- return: nothing to emit; finish() adds HALT ----
    if (auto *ret = dynamic_cast<Return *>(node)) {
-    genExpr(ret->value);   // evaluates the value, emitting e.g. LI t3, 0
-    return;
+    if (ret->value) {
+        ExprResult r = genExpr(ret->value);
+
+        IRInstr st;
+        st.op = Op::Store;
+        st.a = r.temp;                         // value to return
+        st.useFP = true;                       // base register is fp
+        st.imm = 8;                            // return slot is fp + 8
+        st.isFloat = (r.type == Type::Float);
+        emit(st);
     }
+
+    IRInstr j;
+    j.op = Op::Jump;
+    j.label = footerLabel;                     // every return goes through the footer
+    emit(j);
+    return;
+}
+
 }
 
 ExprResult IRGen::genExpr(AST *node) {
@@ -118,14 +187,43 @@ ExprResult IRGen::genExpr(AST *node) {
         emit(in);
         return {t, Type::Float};
     }
+
+     if(auto *fc = dynamic_cast<FuncCall *>(node)) {
+         for (AST *arg : fc->args) {
+            ExprResult r = genExpr(arg);
+            emitRaw((r.type == Type::Float ? "FSW f" : "SW t")
+                    + std::to_string(r.temp) + ", 0(sp)");
+            emitRaw("ADDI sp, sp, -4");
+        }
+        emitRaw("ADDI sp, sp, -4");
+        emitRaw("SW ra, 0(sp)");
+        emitRaw("ADDI sp, sp, -4");
+        emitRaw("JR " + fc->funcName);
+        emitRaw("ADDI sp, sp, 4");
+        emitRaw("LW ra, 0(sp)");
+        emitRaw("ADDI sp, sp, 4");
+        const FuncInfo *fi = table.getFunction(fc->funcName);
+        if (!fi || fi->returnType == "void") {
+            emitRaw("ADDI sp, sp, " + std::to_string(4 * fc->args.size()));
+            return {-1, Type::Int};
+        }
+        Type rt = (fi->returnType == "float") ? Type::Float : Type::Int;
+        int t = newTemp(rt);
+        emitRaw(std::string(rt == Type::Float ? "FLW f" : "LW t") + std::to_string(t) + ", 0(sp)");
+        emitRaw("ADDI sp, sp, " + std::to_string(4 * fc->args.size()));
+        return {t, rt};
+
+    }
+
     if (auto *v = dynamic_cast<Var *>(node)) {
         const Symbol *s = table.getSymbol(v->name);
         if (!s) {
             std::cerr << "Error: Symbol not found: " << v->name << "\n";
             return {-1, Type::Int};
         }
-
         int addrTemp = newTemp(Type::Int);
+        int valTemp = newTemp(s->type);
+        if(!isLocal(s)) {
         IRInstr la;
         la.op = Op::LoadAddr;
         la.dest = addrTemp;
@@ -134,8 +232,6 @@ ExprResult IRGen::genExpr(AST *node) {
 
         if (s->type == Type::String)
             return {addrTemp, Type::String};
-
-        int valTemp = newTemp(s->type);
         IRInstr ld;
         ld.op = Op::Load;
         ld.dest = valTemp;
@@ -143,6 +239,17 @@ ExprResult IRGen::genExpr(AST *node) {
         ld.isFloat = (s->type == Type::Float);
         emit(ld);
         return {valTemp, s->type};
+        } else {
+            IRInstr ld;
+            ld.op = Op::Load;
+            ld.dest = valTemp;
+            ld.a = addrTemp;
+            ld.useFP = true;
+            ld.isFloat = (s->type == Type::Float);
+            ld.imm = s->offset;
+            emit(ld);
+            return {valTemp, s->type};
+        }
     }
    if (auto *a = dynamic_cast<Arith *>(node)) {
     // 1. generate both operands; each leaves its value in a temp
@@ -187,4 +294,135 @@ void IRGen::finish() {
 
 void IRGen::emit(const IRInstr &i) {
     code.push_back(i);
+}
+
+void IRGen::emitLabel(int id) {
+    IRInstr in; in.op = Op::Label; in.label = id; emit(in);
+}
+void IRGen::emitJump(int id) {
+    IRInstr in; in.op = Op::Jump; in.label = id; emit(in);
+}
+void IRGen::genBody(const std::vector<AST*> &body) {
+    for (AST *s : body) genStmt(s);
+}
+
+void IRGen::genCond(Conditional *c, int falseLabel) {
+    if(!c) {return;}
+        ExprResult l = genExpr(c->lhs);
+        ExprResult r = genExpr(c->rhs);
+        Op op;
+        if (l.type == Type::Float) {
+        Op cmp;
+        bool swap = false;
+        Op branchOp = Op::BEQ;      // jump to false label when result == 0
+        std::cout<<"c->op: " << c->op << std::endl;
+        if (c->op == "<")        { 
+            cmp = Op::FLT; }
+        else if (c->op == "<=")  { 
+            cmp = Op::FLE; }
+        else if (c->op == ">")   { 
+            cmp = Op::FLT; swap = true; }
+        else if (c->op == ">=")  { 
+            cmp = Op::FLE; swap = true; }
+        else if (c->op == "==")  { 
+            cmp = Op::FEQ; }
+        else if (c->op == "!=")  { 
+            cmp = Op::FEQ; branchOp = Op::BNE; }  // false when equal
+        else {
+            std::cerr << "Error: unknown comparison operator " << c->op << "\n";
+            return;
+        }
+
+        int cmptemp = newTemp(Type::Int);
+
+        IRInstr fc;
+        fc.op = cmp;
+        fc.dest = cmptemp;
+        fc.a = swap ? r.temp : l.temp;
+        fc.b = swap ? l.temp : r.temp;
+        emit(fc);
+
+        IRInstr br;
+        br.op = branchOp;
+        br.a = cmptemp;
+        br.b = -2;                  
+        br.label = falseLabel;
+        emit(br);
+        return;
+    }
+        if(c->op == "!=") {
+            op = Op::BEQ;
+        }
+        else if(c->op == "==") {
+            op = Op::BNE;
+        }
+        else if(c->op == ">") {
+            op = Op::BLE;
+        }
+        else if(c->op == ">=") {
+            op = Op::BLT;
+        }
+         else if(c->op == "<=") {
+            op = Op::BGT;
+        }
+        else if(c->op == "<") {
+            op = Op::BGE;
+        } else {
+            std::cerr << "Error: unknown comparison operator " << c->op << "\n";
+            return;
+        }
+
+    IRInstr in;
+    in.op = op;
+    in.a = l.temp;
+    in.b = r.temp;
+    in.label = falseLabel;
+    emit(in);
+    return;
+}
+
+bool IRGen::isLocal(const Symbol *s) {
+     return s->scope == Scope::Local || s->scope == Scope::Param;
+}
+
+void IRGen::genFunction(FuncDef *f) {
+    nextIntTemp = 0; nextFloatTemp = 0;
+    footerLabel = newLabel();
+
+    IRInstr lab; lab.op = Op::FuncLabel; lab.text = f->name; emit(lab);
+
+    emitRaw("SW fp, 0(sp)");
+    emitRaw("MV fp, sp");
+    emitRaw("ADDI sp, sp, -4");
+    if (!f->locals.empty())
+        emitRaw("ADDI sp, sp, -" + std::to_string(4 * f->locals.size()));
+
+    size_t saveSpot = code.size();      // register saves get inserted here later
+    for (AST *s : f->funcBody) genStmt(s);
+
+    std::vector<IRInstr> saves;
+    auto raw = [&](const std::string &s) {
+        IRInstr in; in.op = Op::Raw; in.text = s; saves.push_back(in);
+    };
+    for (int k = 0; k < nextIntTemp; k++)   { 
+        raw("SW t" + std::to_string(k) + ", 0(sp)");  raw("ADDI sp, sp, -4"); 
+    }
+    for (int k = 0; k < nextFloatTemp; k++) { 
+        raw("FSW f" + std::to_string(k) + ", 0(sp)"); raw("ADDI sp, sp, -4"); 
+    }
+    code.insert(code.begin() + saveSpot, saves.begin(), saves.end());
+
+    for (int k = nextFloatTemp - 1; k >= 0; k--) {
+         emitRaw("ADDI sp, sp, 4"); emitRaw("FLW f" + std::to_string(k) + ", 0(sp)"); 
+    }
+    for (int k = nextIntTemp - 1; k >= 0; k--)   { 
+        emitRaw("ADDI sp, sp, 4"); emitRaw("LW t" + std::to_string(k) + ", 0(sp)"); 
+    }
+    emitRaw("MV sp, fp");
+    emitRaw("LW fp, 0(fp)");
+    emitRaw("RET");
+}
+
+void IRGen::emitRaw(const std::string &s) {
+    IRInstr in; in.op = Op::Raw; in.text = s; emit(in);
 }
