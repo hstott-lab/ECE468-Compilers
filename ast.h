@@ -43,4 +43,10 @@ struct FuncCall : AST {
     std::vector<AST*> args;
 };
 
+struct FuncDecl : AST {
+    std::string returnType;
+    std::string name;
+    std::vector<VarDecl*> param;
+};
+
 #endif // AST_H

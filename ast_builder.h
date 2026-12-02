@@ -21,6 +21,7 @@ class ASTBuilder : public uCBaseVisitor {
 public:
     std::vector<AST*> statements;
     std::vector<FuncDef*> functions;
+    std::vector<FuncDecl*> declarations;
 
     std::any visitAssign_stmt(uCParser::Assign_stmtContext *ctx) override { // this handles assing_stm : ident '=' expr ';'
         auto *v = new Var; // this represents what the variable is being assigned to so if a=5 this would be the variable 'cur'
@@ -181,7 +182,7 @@ public:
         for (auto *p : funcVar->param()) {
             auto *v = new VarDecl;
             v->name = p->ident()->getText();
-            v->type = p->param_type()->getText();  // "int", "float", or "string"
+            v->type = p->param_type()->getText();  // this is the type of the parameter
             out.push_back(v);
         }
         return out;
@@ -197,6 +198,14 @@ public:
     }
     return out;
 }
-     
+
+    std::any visitFunc_decl(uCParser::Func_declContext *ctx) override {
+        auto *node = new FuncDecl;
+        node->name = ctx->ident()->getText();
+        node->returnType = ctx->func_type()->getText();
+        node->param = collectParams(ctx->params());
+        declarations.push_back(node);
+        return nullptr;
+    }    
 };
 #endif // AST_BUILDER_H
