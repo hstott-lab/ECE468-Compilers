@@ -46,6 +46,7 @@ private:
     int nextFloatTemp = 0;       // f0, f1, ...
     int nextLabel = 0; 
     int footerLabel = -1;  
+    bool returned = false;           // whether the current function has a return statement
     int newLabel() { return nextLabel++; }
    
     

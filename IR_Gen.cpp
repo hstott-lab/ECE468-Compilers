@@ -9,7 +9,7 @@ int IRGen::newTemp(Type type) {
 
 void IRGen::emitIntro() {
     emitRaw("MV fp, sp");
-    emitRaw("JR func_main");
+    emitRaw("JR main");
     emitRaw("HALT");
 }
 
@@ -86,7 +86,7 @@ void IRGen::genStmt(AST *node) {
         }
         bool isF = (s->type == Type::Float);
 
-        // this reads into a new temp
+        // Read value into a new temp
         int val = newTemp(s->type);
         IRInstr in;
         in.op = isF ? Op::ReadFloat : Op::ReadInt;
@@ -94,7 +94,19 @@ void IRGen::genStmt(AST *node) {
         in.isFloat = isF;
         emit(in);
 
-        // load the variable's address
+        if (isLocal(s)) {
+            // for locals and params looks at symbol table for both.
+            IRInstr st;
+            st.op = Op::Store;
+            st.a = val;
+            st.useFP = true;
+            st.imm = s->offset;
+            st.isFloat = isF;
+            emit(st);
+            return;
+        }
+
+        // for global variables
         int addr = newTemp(Type::Int);
         IRInstr la;
         la.op = Op::LoadAddr;
@@ -102,17 +114,6 @@ void IRGen::genStmt(AST *node) {
         la.imm = s->address;
         emit(la);
 
-        if(isLocal(s)) {
-            // local/param: store through fp + offset
-            IRInstr st;
-            st.op = Op::Store;
-            st.a = val;                         // value
-            st.useFP = true;
-            st.imm = s->offset;
-            st.isFloat = isF;
-            emit(st);
-            return;
-        }
         IRInstr st;
         st.op = Op::Store;
         st.a = val;
@@ -165,6 +166,7 @@ void IRGen::genStmt(AST *node) {
     j.op = Op::Jump;
     j.label = footerLabel;                     // every return goes through the footer
     emit(j);
+    returned = true;                            // mark that this function has a return statement
     return;
 }
 
@@ -221,29 +223,30 @@ ExprResult IRGen::genExpr(AST *node) {
             std::cerr << "Error: Symbol not found: " << v->name << "\n";
             return {-1, Type::Int};
         }
-        int addrTemp = newTemp(Type::Int);
-        int valTemp = newTemp(s->type);
-        if(!isLocal(s)) {
-        IRInstr la;
-        la.op = Op::LoadAddr;
-        la.dest = addrTemp;
-        la.imm = s->address;
-        emit(la);
+        if (!isLocal(s)) {
+            int addrTemp = newTemp(Type::Int);
+            IRInstr la;
+            la.op = Op::LoadAddr;
+            la.dest = addrTemp;
+            la.imm = s->address;
+            emit(la);
 
-        if (s->type == Type::String)
-            return {addrTemp, Type::String};
-        IRInstr ld;
-        ld.op = Op::Load;
-        ld.dest = valTemp;
-        ld.a = addrTemp;
-        ld.isFloat = (s->type == Type::Float);
-        emit(ld);
-        return {valTemp, s->type};
-        } else {
+            if (s->type == Type::String)
+                return {addrTemp, Type::String};
+
+            int valTemp = newTemp(s->type);
             IRInstr ld;
             ld.op = Op::Load;
             ld.dest = valTemp;
             ld.a = addrTemp;
+            ld.isFloat = (s->type == Type::Float);
+            emit(ld);
+            return {valTemp, s->type};
+        } else {
+            int valTemp = newTemp(s->type);
+            IRInstr ld;
+            ld.op = Op::Load;
+            ld.dest = valTemp;
             ld.useFP = true;
             ld.isFloat = (s->type == Type::Float);
             ld.imm = s->offset;
@@ -400,6 +403,35 @@ void IRGen::genFunction(FuncDef *f) {
     size_t saveSpot = code.size();      // register saves get inserted here later
     for (AST *s : f->funcBody) genStmt(s);
 
+
+    if (!returned && f->returnType != "void") {
+        bool retFloat = (f->returnType == "float");
+        int zeroTemp = newTemp(retFloat ? Type::Float : Type::Int);
+
+        IRInstr ldZero;
+        if (retFloat) {
+            ldZero.op = Op::LoadImmFloat;
+            ldZero.dest = zeroTemp;
+            ldZero.fimm = 0.0f;
+            ldZero.isFloat = true;
+        } else {
+            ldZero.op = Op::LoadImmInt;
+            ldZero.dest = zeroTemp;
+            ldZero.imm = 0;
+        }
+        emit(ldZero);
+
+        IRInstr stRet;
+        stRet.op = Op::Store;
+        stRet.a = zeroTemp;
+        stRet.useFP = true;
+        stRet.imm = 8;
+        stRet.isFloat = retFloat;
+        emit(stRet);
+
+        emitJump(footerLabel);
+    }
+
     std::vector<IRInstr> saves;
     auto raw = [&](const std::string &s) {
         IRInstr in; in.op = Op::Raw; in.text = s; saves.push_back(in);
@@ -411,6 +443,8 @@ void IRGen::genFunction(FuncDef *f) {
         raw("FSW f" + std::to_string(k) + ", 0(sp)"); raw("ADDI sp, sp, -4"); 
     }
     code.insert(code.begin() + saveSpot, saves.begin(), saves.end());
+
+    emitLabel(footerLabel);
 
     for (int k = nextFloatTemp - 1; k >= 0; k--) {
          emitRaw("ADDI sp, sp, 4"); emitRaw("FLW f" + std::to_string(k) + ", 0(sp)"); 
